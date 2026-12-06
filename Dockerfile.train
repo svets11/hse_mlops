@@ -1,0 +1,6 @@
+FROM python:3.11-slim
+WORKDIR /app
+COPY requirements-train.txt .
+RUN pip install --no-cache-dir -r requirements-train.txt
+COPY common.py train.py ./
+CMD ["python", "train.py", "--output-dir", "/artifacts"]
