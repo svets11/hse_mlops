@@ -26,21 +26,27 @@
 
 ```text
 airbnb-mlops/
-├── 01_training.ipynb       # Базовое обучение и исследование данных
-├── 02_pipeline.ipynb       # Построение sklearn Pipeline и оценка качества
-├── common.py               # Общие константы, загрузка данных и схема признаков
-├── train.py                # Скрипт обучения и сохранения артефактов модели
-├── app.py                  # FastAPI-сервис для инференса
-├── Dockerfile.train        # Образ для обучения модели
-├── Dockerfile.api          # Образ для API-сервиса
-├── compose.yaml            # Оркестрация обучения и API через Docker Compose
-├── requirements.txt        # Полный список зависимостей для локальной разработки
-├── requirements-train.txt  # Зависимости контейнера обучения
-├── requirements-api.txt    # Зависимости контейнера API
-├── .env.example            # Шаблон переменных окружения для доступа к S3
-├── .gitignore              # Исключения для Git
-├── request.json            # Пример одиночного запроса к /predict
-└── batch.json              # Пример пакетного запроса к /predict-batch
+├── 01_training.ipynb            # Базовое обучение и исследование данных
+├── 02_pipeline.ipynb            # Построение sklearn Pipeline и оценка качества
+├── 03_mlflow.ipynb              # Трекинг экспериментов в MLflow
+├── common.py                    # Общие константы, загрузка данных и схема признаков
+├── train.py                     # Скрипт обучения и сохранения артефактов модели
+├── app.py                       # FastAPI-сервис для инференса
+├── streamlit_app.py             # Streamlit-приложение для анализа предсказаний
+├── Dockerfile.train             # Образ для обучения модели
+├── Dockerfile.api               # Образ для API-сервиса
+├── compose.yaml                 # Оркестрация обучения и API через Docker Compose
+├── requirements.txt             # Полный список зависимостей для локальной разработки
+├── requirements-train.txt       # Зависимости контейнера обучения
+├── requirements-api.txt         # Зависимости контейнера API
+├── requirements-test.txt        # Зависимости для запуска тестов в CI
+├── .env.example                 # Шаблон переменных окружения для доступа к S3
+├── .gitignore                   # Исключения для Git
+├── request.json                 # Пример одиночного запроса к /predict
+├── batch.json                   # Пример пакетного запроса к /predict-batch
+├── sample_predictions/          # Готовые CSV-примеры предсказаний для Streamlit
+├── tests/                       # Автотесты на pytest
+└── .github/workflows/tests.yml  # GitHub Actions workflow для запуска тестов
 ```
 
 ## Настройка переменных окружения (S3)
@@ -74,7 +80,7 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-2. Запуск Jupyter Lab для работы с ноутбуками (`01_training.ipynb`, `02_pipeline.ipynb`):
+2. Запуск Jupyter Lab для работы с ноутбуками (`01_training.ipynb`, `02_pipeline.ipynb`, `03_mlflow.ipynb`):
 
 ```bash
 jupyter lab
@@ -167,3 +173,45 @@ curl -s -X POST http://localhost:8000/predict-batch \
   -H "Content-Type: application/json" \
   --data-binary @batch.json
 ```
+
+## Трекинг экспериментов в MLflow (`03_mlflow.ipynb`)
+
+Ноутбук `03_mlflow.ipynb` реализует локальный трекинг экспериментов в базе `sqlite:///mlflow.db`:
+
+- логирование гиперпараметров, метрик качества и обученного `sklearn`-пайплайна;
+- программное сравнение запусков через `mlflow.search_runs()`.
+
+Опциональный запуск веб-интерфейса MLflow UI:
+
+```bash
+mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
+```
+
+## Тестирование (`tests/`)
+
+Тесты запускаются локально без Docker и без S3-секретов:
+
+```bash
+python -m pytest -v
+```
+
+Покрываются 4 группы проверок:
+
+- **Данные и загрузка из S3 (mock)**: фильтрация выбросов, схема признаков и чтение CSV с подменой S3-клиента;
+- **Пайплайн обучения**: сборка, обучение `sklearn.pipeline.Pipeline` и корректность предсказаний;
+- **Сериализация модели**: сохранение и загрузка артефакта через `pickle`, совпадение предсказаний после загрузки;
+- **FastAPI-сервис**: проверка эндпоинтов `/health`, `/ready`, `/model`, `/predict` и `/predict-batch` через `TestClient`.
+
+## CI (`.github/workflows/tests.yml`)
+
+Настроен GitHub Actions workflow, который автоматически запускает `pytest` при каждом `push` и `pull_request` на Python 3.11 с установкой зависимостей из `requirements-test.txt`.
+
+## Анализ предсказаний в Streamlit (`streamlit_app.py`)
+
+Приложение `streamlit_app.py` предназначено для визуального анализа распределения предсказаний и сравнения базовой и новой выборок (сдвиг средних, квантилей и гистограмм):
+
+```bash
+streamlit run streamlit_app.py
+```
+
+Доступны готовые примеры CSV в директории `sample_predictions/`, а также загрузка собственных CSV-файлов через интерфейс.
