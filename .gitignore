@@ -9,4 +9,6 @@ artifacts/
 *.pkl
 .DS_Store
 mlruns/
+mlflow.db
+mlartifacts/
 .pytest_cache/
